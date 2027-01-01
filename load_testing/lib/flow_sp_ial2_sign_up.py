@@ -10,7 +10,7 @@ from .flow_helper import (
     random_cred,
     random_phone,
     resp_to_dom,
-    sp_signout_link,
+    sp_signout_form,
     url_without_querystring,
 )
 from urllib.parse import urlparse
@@ -420,16 +420,16 @@ def ial2_sign_up(context):
     if resp.text.find(ial2_sig) == -1:
         logging.error("this does not appear to be an IAL2 auth")
 
-    logout_link = sp_signout_link(resp)
+    logout_url, logout_data = sp_signout_form(resp)
     resp = do_request(
         context,
-        "get",
-        logout_link,
+        "post",
+        logout_url,
         "",
         "Do you want to sign out of",
+        logout_data,
         {},
-        {},
-        "/openid_connect/logout?client_id=...",
+        logout_url,
     )
 
     auth_token = authenticity_token(resp)

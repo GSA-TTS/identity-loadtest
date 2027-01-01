@@ -1,5 +1,5 @@
 from random import choice, random, randint
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urljoin, urlparse
 import locust
 import requests
 import logging
@@ -251,6 +251,38 @@ def sp_signout_link(response):
             logging.error(f"{LOG_NAME}: url = {response.url}")
 
             raise locust.exception.RescheduleTask
+
+
+def sp_signout_form(response):
+    """
+    Gets the SP's Log out form, raises an error if not found.
+    The OIDC sample SP logs out with a POST to /handle-logout carrying its
+    CSRF token, then redirects to the IdP logout page.
+
+    Returns:
+        (str, dict) - absolute URL to post to, and the form data
+    """
+    dom = resp_to_dom(response)
+    form = dom.find('form[action$="/handle-logout"]').eq(0)
+
+    failtext = "Your login credentials were used in another browser"
+    if len(form) == 0:
+        if failtext in response.text:
+            logging.error(
+                f'{LOG_NAME}: failed to find SP logout form. Redirected to IdP: "{failtext}"'
+            )
+        else:
+            logging.error(
+                f"{LOG_NAME}: failed to find SP logout form in {response.url}"
+            )
+        raise locust.exception.RescheduleTask
+
+    token = form.find('input[name="authenticity_token"]').eq(0).attr("value")
+    if not token:
+        logging.error(f"{LOG_NAME}: SP logout form has no authenticity_token")
+        raise locust.exception.RescheduleTask
+
+    return urljoin(response.url, form.attr("action")), {"authenticity_token": token}
 
 
 def personal_key(response):

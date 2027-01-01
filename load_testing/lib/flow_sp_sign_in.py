@@ -11,7 +11,7 @@ from .flow_helper import (
     random_cred,
     resp_to_dom,
     sp_signin_link,
-    sp_signout_link,
+    sp_signout_form,
     url_without_querystring,
     use_previous_visitor,
 )
@@ -132,7 +132,7 @@ def do_sign_in(
             "post",
             "/sign_up/completed",
             sp_root_url,
-            "You are logged in",
+            'action="/handle-logout"',
             {
                 "authenticity_token": auth_token,
             },
@@ -140,18 +140,18 @@ def do_sign_in(
 
     sp_domain = urlparse(resp.url).netloc
 
-    # We should now be at the SP root, with a "logout" link.
+    # We should now be at the SP root, with a "Log out" form.
     # The test SP goes back to the root, so we'll test that for now
-    logout_link = sp_signout_link(resp)
+    logout_url, logout_data = sp_signout_form(resp)
     resp = do_request(
         context,
-        "get",
-        logout_link,
+        "post",
+        logout_url,
         "",
         "Do you want to sign out of",
+        logout_data,
         {},
-        {},
-        "/openid_connect/logout?client_id=...",
+        logout_url,
     )
 
     auth_token = authenticity_token(resp)

@@ -28,6 +28,7 @@ from lib.flow_helper import (
     resp_to_dom,
     sp_signin_link,
     sp_signout_link,
+    sp_signout_form,
     url_without_querystring,
     use_previous_visitor,
 )
@@ -166,6 +167,20 @@ def test_sp_signout_link():
 
     with pytest.raises(Exception):
         sp_signout_link("A response without a sign-out link")
+
+
+def test_sp_signout_form():
+    resp = test_helper.mock_response("sp_signed_in.html")
+    resp.url = "http://sp.test/"
+
+    url, data = sp_signout_form(resp)
+    assert url == "http://sp.test/handle-logout"
+    assert data == {"authenticity_token": "sp-csrf-token"}
+
+    resp = test_helper.mock_response("sp_without_session.html")
+    resp.text = resp.content
+    with pytest.raises(Exception):
+        sp_signout_form(resp)
 
 
 def test_export_import_cookies():
