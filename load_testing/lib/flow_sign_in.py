@@ -4,6 +4,7 @@ from .flow_helper import (
     choose_cred,
     do_request,
     export_cookies,
+    fail_step,
     get_env,
     import_cookies,
     otp_code,
@@ -139,7 +140,7 @@ def do_sign_in(
             logging.debug("Successful login")
         else:
             logging.debug("Failed login. Not at /account as expected")
-            resp.failure("Not at account page")
+            fail_step(resp, "Not at account page")
 
     logging.debug(f"Export Cookies")
     # Mark user as visited and save remembered device cookies

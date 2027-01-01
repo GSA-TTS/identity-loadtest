@@ -4,6 +4,7 @@ from .flow_helper import (
     choose_cred,
     do_request,
     export_cookies,
+    fail_step,
     get_env,
     import_cookies,
     otp_code,
@@ -322,29 +323,29 @@ def do_sign_in_incorrect_sms_otp(context, visited={}):
 
     # Validate that we got the expected response and were not redirect back for
     # some other reason.
-    if resp.text.find("That security code is invalid.") == -1:
+    if "That one-time code is invalid" not in resp.text:
 
         # handle case when account is locked
         account_locked_string = (
             "For your security, your account is "
             "temporarily locked because you have entered the one-time "
-            "security code incorrectly too many times."
+            "code incorrectly too many times."
         )
-        if resp.text.find(account_locked_string):
+        if account_locked_string in resp.text:
             error = (
                 "sign in with incorrect sms otp failed because the "
                 f'account for testuser{credentials["number"]} has been locked.'
             )
             logging.error(error)
-            resp.failure(error)
+            fail_step(resp, error)
         # handle other errors states yet to be discovered
         else:
             error = (
                 f"The expected response for incorrect OTP is not "
-                "present. resp.url: {resp.url}"
+                f"present. resp.url: {resp.url}"
             )
             logging.error(error)
-            resp.failure(error)
+            fail_step(resp, error)
 
     # Mark user as visited and save remembered device cookies
     visited[credentials["number"]] = export_cookies(

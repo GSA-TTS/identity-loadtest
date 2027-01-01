@@ -96,6 +96,39 @@ def check_fail_text(response_text):
         return found_fail_msgs
 
 
+def fail_step(response, message):
+    """
+    Count a failed check on a page and stop this run of the task.
+
+    The flows check a page after do_request's `with` block has closed, and
+    Locust ignores response.failure() once that block has closed. This
+    reports the check as one failure of its own, named after the request
+    that returned the page, then reschedules the task as before.
+
+    Args:
+        response - Response that was checked, or the URL that was checked
+        message (str) - Why the check failed
+    """
+    meta = getattr(response, "request_meta", None)
+    if isinstance(response, str):
+        name, response_time, response = urlparse(response).path, 0, None
+    elif isinstance(meta, dict):
+        name, response_time = meta.get("name"), meta.get("response_time", 0)
+    else:
+        name, response_time = urlparse(str(response.url)).path, 0
+
+    locust.events.request.fire(
+        request_type="CHECK",
+        name=name,
+        response_time=response_time,
+        response_length=0,
+        response=response,
+        context={},
+        exception=locust.exception.CatchResponseError(message),
+    )
+    raise locust.exception.RescheduleTask
+
+
 def authenticity_token(response, index=0):
     """
     Retrieves the CSRF auth token from the DOM for submission.
@@ -116,11 +149,10 @@ def authenticity_token(response, index=0):
             """.format(
                 error, response.text
             )
-            response.failure(message)
+            fail_step(response, message)
         else:
-            response.failure(error)
             logging.error(f"Failed to find authenticity token in {response.url}")
-        raise locust.exception.RescheduleTask
+            fail_step(response, error)
 
     return token
 
@@ -145,10 +177,9 @@ def idv_phone_form_value(response):
             """.format(
                 error, response.text
             )
-            response.failure(message)
+            fail_step(response, message)
         else:
-            response.failure(error)
-        raise locust.exception.RescheduleTask
+            fail_step(response, error)
 
     return value
 
@@ -161,7 +192,7 @@ def querystring_value(url, key):
     except KeyError as e:
         logging.error(f"{LOG_NAME}: No querystring found for {key} in {url}")
         logging.debug(e)
-        raise locust.exception.RescheduleTask
+        fail_step(url, f"No {key} in the query string")
 
 
 def url_without_querystring(url):
@@ -182,8 +213,7 @@ def otp_code(response):
     code = dom.find(selector).attr("value")
 
     if not code:
-        response.failure(error_message)
-        raise locust.exception.RescheduleTask
+        fail_step(response, error_message)
 
     return code
 
@@ -197,10 +227,9 @@ def confirm_link(response):
     error_message = (
         "Could not find CONFIRM NOW link, is IDP enable_load_testing_mode: 'true' ?"
     )
-    confirmation_link = dom.find("#confirm-now")[0].attrib["href"]
+    confirmation_link = dom.find("#confirm-now").eq(0).attr("href")
     if not confirmation_link:
-        response.failure(error_message)
-        raise locust.exception.RescheduleTask
+        fail_step(response, error_message)
 
     return confirmation_link
 
@@ -215,9 +244,8 @@ def sp_signin_link(response):
     link = dom.find("div.sign-in-wrap a").eq(0)
     href = link.attr("href")
 
-    if "/openid_connect/authorize" not in href:
-        response.failure("Could not find SP Sign in link")
-        raise locust.exception.RescheduleTask
+    if not href or "/openid_connect/authorize" not in href:
+        fail_step(response, "Could not find SP Sign in link")
 
     return href
 
@@ -235,22 +263,15 @@ def sp_signout_link(response):
         logging.error(
             f'{LOG_NAME}: failed to find SP logout link. Redirected to IdP: "{failtext}"'
         )
-        response.failure(f"Redirected to IdP: {failtext}")
-        raise locust.exception.RescheduleTask
+        fail_step(response, f"Redirected to IdP: {failtext}")
     else:
         href = link.attr("href")
-        try:
-            if "/logout" not in href:
-                response.failure("Could not find SP Log out link")
-                raise locust.exception.RescheduleTask
-            return href
-        except TypeError as e:
-            logging.debug(f"{LOG_NAME}: {e}")
+        if not href or "/logout" not in href:
             logging.debug(f"{LOG_NAME}: href = {href}")
             logging.error(f"{LOG_NAME}: status code = {response.status_code}")
             logging.error(f"{LOG_NAME}: url = {response.url}")
-
-            raise locust.exception.RescheduleTask
+            fail_step(response, "Could not find SP Log out link")
+        return href
 
 
 def personal_key(response):
@@ -266,7 +287,7 @@ def personal_key(response):
     except IndexError as e:
         logging.error(f"{LOG_NAME}: No personal key found in {response.url}")
         logging.debug(e)
-        raise locust.exception.RescheduleTask
+        fail_step(response, "Could not find the personal key")
     return personal_key
 
 
