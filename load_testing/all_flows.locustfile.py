@@ -122,7 +122,7 @@ class AllFlows(TaskSet):
         flow_sign_in.do_sign_in_incorrect_sms_otp(self)
 
     @task(RATIOS["SP_SIGN_IN"])
-    def sign_in_remembered_load_test(self):
+    def sp_sign_in_remembered_load_test(self):
         logging.debug("=== Starting Sign IN w/remembered device ===")
         flow_sp_sign_in.do_sign_in(
             self,
@@ -133,16 +133,16 @@ class AllFlows(TaskSet):
         )
 
     @task(RATIOS["SP_SIGN_UP"])
-    def sign_up_load_test(self):
+    def sp_sign_up_load_test(self):
         logging.debug("=== Starting Sign UP ===")
         flow_sp_sign_up.do_sign_up(self)
 
     @task(RATIOS["SP_SIGN_IN_AND_PROOF"])
-    def sign_in_and_proof_load_test(self):
+    def sp_sign_in_and_proof_load_test(self):
         flow_sp_ial2_sign_in.ial2_sign_in(self)
 
     @task(RATIOS["SP_SIGN_UP_AND_PROOF"])
-    def sign_up_and_proof_load_test(self):
+    def sp_sign_up_and_proof_load_test(self):
         flow_sp_ial2_sign_up.ial2_sign_up(self)
 
 
