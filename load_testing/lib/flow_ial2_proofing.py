@@ -10,6 +10,7 @@ import logging
 import os
 import random
 import sys
+import time
 from urllib.parse import urlparse
 
 """
@@ -60,9 +61,24 @@ def do_ial2_proofing(context):
         context,
         "put",
         "/verify/hybrid_handoff",
+        "/verify/choose_id_type",
+        "",
+        {
+            "authenticity_token": auth_token,
+        },
+    )
+    auth_token = authenticity_token(resp)
+
+    logging.debug("/verify/choose_id_type")
+    # Choose a driver's license
+    resp = do_request(
+        context,
+        "put",
+        "/verify/choose_id_type",
         "/verify/document_capture",
         "",
         {
+            "doc_auth[choose_id_type_preference]": "drivers_license",
             "authenticity_token": auth_token,
         },
     )
